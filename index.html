@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>氣象小魔術師 - 分級證書版</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'ZCOOL+KuaiLe', cursive, system-ui, sans-serif;
+            background-color: #f0f9ff;
+            overflow-x: hidden;
+            touch-action: manipulation;
+            user-select: none;
+        }
+
+        /* --- 登入頁面樣式 --- */
+        #landing-page {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #e0f2fe 0%, #bae6fd 100%);
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        .login-card {
+            background: white;
+            padding: 3rem;
+            border-radius: 2rem;
+            box-shadow: 0 20px 60px rgba(59, 130, 246, 0.3);
+            text-align: center;
+            border: 8px solid #7dd3fc;
+            width: 90%;
+            max-width: 450px;
+            animation: bounceIn 1s;
+        }
+        @keyframes bounceIn {
+            0% { transform: scale(0.3); opacity: 0; }
+            50% { transform: scale(1.05); }
+            70% { transform: scale(0.9); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        /* --- 遊戲主體樣式 --- */
+        .canvas-area {
+            height: 440px;
+            position: relative;
+            background: linear-gradient(to bottom, #87CEEB, #E0F2FE);
+            border-radius: 2rem;
+            overflow: hidden;
+            border: 8px solid #bae6fd;
+            transition: all 1s ease;
+            cursor: pointer;
+        }
+        .magic-btn {
+            transition: transform 0.1s, filter 0.2s;
+            box-shadow: 0 6px 0 #94a3b8;
+            position: relative;
+        }
+        .magic-btn:active {
+            transform: translateY(6px);
+            box-shadow: none;
+        }
+        .disabled-btn {
+            filter: grayscale(100%) opacity(40%);
+            pointer-events: none;
+            box-shadow: none;
+            transform: translateY(2px);
+        }
+
+        /* 動畫元素 */
+        .sun {
+            position: absolute;
+            top: -60px;
+            right: -60px;
+            font-size: 80px;
+            transition: all 1s ease;
+            filter: drop-shadow(0 0 20px rgba(253, 224, 71, 0.8));
+            opacity: 0;
+            z-index: 5;
+        }
+        .sun-active {
+            top: 20px;
+            right: 20px;
+            opacity: 1;
+            animation: spinSun 20s linear infinite;
+        }
+        @keyframes spinSun { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+        .puddle {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%) scaleX(1);
+            width: 120px;
+            height: 30px;
+            background-color: #3b82f6;
+            border-radius: 50%;
+            opacity: 0.8;
+            transition: all 2s ease;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.1);
+            z-index: 5;
+        }
+
+        .vapor-dot {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            background-color: white;
+            border-radius: 50%;
+            opacity: 0.6;
+            filter: blur(1px);
+            pointer-events: none;
+        }
+        .vapor-floating { animation: floatVapor 4s infinite ease-in-out; }
+        @keyframes floatVapor {
+            0%, 100% { transform: translateY(0) translateX(0); }
+            50% { transform: translateY(-10px) translateX(5px); }
+        }
+
+        .cloud {
+            position: absolute;
+            width: 160px;
+            transition: all 1.5s ease;
+            opacity: 0;
+            z-index: 10;
+            transform: scale(0.5);
+        }
+        
+        .rain-drop {
+            position: absolute;
+            width: 8px;
+            height: 18px;
+            background-color: #3b82f6;
+            border-radius: 50%;
+            animation: fall 0.8s linear infinite;
+        }
+        .snow-flake {
+            position: absolute;
+            color: white;
+            font-size: 32px;
+            animation: fall 3s linear infinite;
+            text-shadow: 0 0 5px rgba(0,0,0,0.2);
+        }
+        @keyframes fall { to { transform: translateY(500px); } }
+
+        .sound-word {
+            position: absolute;
+            font-size: 2rem;
+            font-weight: bold;
+            color: white;
+            opacity: 0;
+            pointer-events: none;
+            animation: floatText 2s ease-out forwards;
+            text-shadow: 2px 2px 0px rgba(0,0,0,0.2);
+            z-index: 50;
+        }
+        @keyframes floatText {
+            0% { transform: translateY(0) scale(0.5); opacity: 0; }
+            20% { opacity: 1; transform: scale(1.2); }
+            100% { transform: translateY(-50px) scale(1); opacity: 0; }
+        }
+
+        /* 彈窗與測驗樣式 */
+        .toast-popup {
+            display: none;
+            position: fixed;
+            top: 20%;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 100;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 1rem 2rem;
+            border-radius: 2rem;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+            text-align: center;
+            border: 4px solid #38bdf8;
+            animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        @keyframes popIn {
+            0% { transform: translateX(-50%) scale(0.5); opacity: 0; }
+            100% { transform: translateX(-50%) scale(1); opacity: 1; }
+        }
+
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.6);
+            z-index: 200;
+            justify-content: center;
+            align-items: center;
+            backdrop-filter: blur(5px);
+        }
+
+        .quiz-card {
+            background: white;
+            width: 90%;
+            max-width: 500px;
+            border-radius: 2rem;
+            padding: 2rem;
+            border: 8px solid #fbbf24;
+            text-align: center;
+            position: relative;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.3);
+        }
+        .quiz-option {
+            background: #f0f9ff;
+            border: 3px solid #bae6fd;
+            border-radius: 1rem;
+            padding: 1rem;
+            margin: 1rem 0;
+            font-size: 1.25rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            color: #0369a1;
+            font-weight: bold;
+        }
+        .quiz-option:active { transform: scale(0.98); background: #e0f2fe; }
+        .quiz-option.correct { background: #dcfce7; border-color: #4ade80; color: #15803d; }
+        .quiz-option.wrong { background: #fee2e2; border-color: #f87171; color: #b91c1c; }
+
+        /* --- 證書基礎樣式 --- */
+        .cert-container {
+            background: #fffbeb; 
+            border: 12px double #b45309; 
+            padding: 2rem;
+            position: relative;
+            overflow: hidden;
+            transition: all 0.5s;
+        }
+        .cert-seal {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            width: 100px;
+            height: 100px;
+            background: #ef4444;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            box-shadow: 2px 2px 10px rgba(0,0,0,0.3);
+            border: 4px solid #fbbf24;
+            transform: rotate(-15deg);
+            font-size: 1.2rem;
+            line-height: 1.2;
+        }
+
+        /* --- 分級證書主題 --- */
+        
+        /* 金牌 (5分) */
+        .theme-gold {
+            background: linear-gradient(to bottom right, #fffbeb, #fef3c7);
+            border-color: #d97706; /* Amber-600 */
+        }
+        .theme-gold .cert-title { color: #b45309; text-shadow: 1px 1px 0px #fcd34d; }
+        .theme-gold .cert-seal { background: #d97706; border-color: #fcd34d; }
+        .theme-gold .cert-highlight { color: #d97706; }
+
+        /* 銀牌 (3-4分) */
+        .theme-silver {
+            background: linear-gradient(to bottom right, #f0f9ff, #e0f2fe);
+            border-color: #0369a1; /* Sky-700 */
+        }
+        .theme-silver .cert-title { color: #0369a1; }
+        .theme-silver .cert-seal { background: #0ea5e9; border-color: #bae6fd; }
+        .theme-silver .cert-highlight { color: #0284c7; }
+
+        /* 銅牌 (0-2分) */
+        .theme-bronze {
+            background: linear-gradient(to bottom right, #f0fdf4, #dcfce7);
+            border-color: #15803d; /* Green-700 */
+        }
+        .theme-bronze .cert-title { color: #15803d; }
+        .theme-bronze .cert-seal { background: #22c55e; border-color: #86efac; }
+        .theme-bronze .cert-highlight { color: #16a34a; }
+
+        .confetti {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            animation: confettiFall 2s linear infinite;
+        }
+        @keyframes confettiFall {
+            0% { transform: translateY(-100px) rotate(0deg); opacity: 1;}
+            100% { transform: translateY(400px) rotate(360deg); opacity: 0;}
+        }
+
+        /* 背景狀態 */
+        .bg-hot { background: linear-gradient(to bottom, #fefce8, #bae6fd) !important; }
+        .bg-cold { background: linear-gradient(to bottom, #7dd3fc, #bae6fd) !important; }
+        .bg-super-cold { background: linear-gradient(to bottom, #1e3a8a, #3b82f6) !important; }
+        .bg-ground { background: linear-gradient(to bottom, #fde047, #fef9c3) !important; }
+
+        .pulse-btn {
+            animation: pulse 1s infinite;
+            border-color: #f59e0b !important;
+            border-width: 6px !important;
+        }
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+
+        /* 露水互動提示 */
+        .wipe-hint { animation: handMove 2s infinite; }
+        @keyframes handMove {
+            0% { transform: translateX(0); }
+            50% { transform: translateX(20px); }
+            100% { transform: translateX(0); }
+        }
+    </style>
+</head>
+<body class="p-4">
+
+    <!-- 1. 登入首頁 -->
+    <div id="landing-page">
+        <div class="login-card">
+            <div class="text-7xl mb-4">🌦️</div>
+            <h1 class="text-4xl font-bold text-sky-600 mb-2">氣象小魔術師</h1>
+            <p class="text-xl text-gray-500 mb-8">準備好變魔術了嗎？</p>
+            
+            <div class="mb-6">
+                <label class="block text-left text-lg font-bold text-gray-700 mb-2 ml-2">我是...</label>
+                <input type="text" id="student-name" placeholder="請輸入你的名字" 
+                    class="w-full text-2xl p-4 border-4 border-sky-300 rounded-xl focus:outline-none focus:border-sky-500 text-center placeholder-gray-300">
+            </div>
+            
+            <button onclick="enterGame()" class="w-full bg-sky-500 text-white text-3xl font-bold py-4 rounded-xl shadow-lg border-b-8 border-sky-700 active:border-b-0 active:translate-y-2 transition-all">
+                開始冒險！🚀
+            </button>
+        </div>
+    </div>
+
+    <!-- 2. 遊戲主畫面 -->
+    <div id="game-container" class="hidden max-w-md mx-auto bg-white rounded-3xl shadow-xl p-5 border-4 border-sky-200 min-h-screen flex flex-col">
+        <div class="flex justify-between items-center mb-2 px-2">
+            <h1 class="text-3xl text-sky-600 font-bold tracking-wider">氣象小魔術師</h1>
+            <div class="bg-sky-100 text-sky-700 px-3 py-1 rounded-full font-bold text-sm">
+                學員: <span id="display-name"></span>
+            </div>
+        </div>
+        
+        <!-- 模擬顯示區 -->
+        <div id="display" class="canvas-area mb-4 flex flex-col items-center justify-center transition-colors duration-700" onclick="handleCanvasClick()">
+            <div id="sun-obj" class="sun">☀️</div>
+            <div id="status-text" class="absolute top-4 bg-white/90 px-4 py-2 rounded-full text-sky-800 font-bold z-20 text-lg shadow-md border-2 border-sky-100 text-center leading-tight">
+                地上有一灘水<br>怎麼讓它跑到天上去？
+            </div>
+            <div id="vapor-container"></div>
+            <div id="cloud-obj" class="cloud" style="top: 15%;">
+                <svg viewBox="0 0 24 24" fill="white" class="drop-shadow-xl"><path d="M17.5,19c-3.037,0-5.5-2.463-5.5-5.5c0-0.106,0.006-0.21,0.014-0.313C10.603,13.805,9.336,14,8,14c-3.314,0-6-2.686-6-6s2.686-6,6-6c1.071,0,2.074,0.282,2.938,0.777C12.001,1.724,13.407,1,15,1c2.761,0,5,2.239,5,5c0,0.147-0.01,0.291-0.022,0.434C21.846,6.963,23,8.846,23,11C23,14.314,20.314,17,17.5,17L17.5,19z"/></svg>
+            </div>
+            <div id="puddle-obj" class="puddle"></div>
+            <div id="ground-obj" class="hidden absolute bottom-5 flex flex-col items-center scale-110 transition-all duration-500">
+                <div class="relative w-32 h-44 bg-orange-100/50 rounded-lg border-4 border-orange-300 shadow-inner overflow-hidden" id="bottle-body">
+                    <div class="absolute bottom-0 w-full h-3/4 bg-orange-200 transition-all duration-1000" id="juice-level"></div>
+                    <div id="ice-cubes" class="hidden">
+                        <div class="absolute w-6 h-6 bg-white/60 border border-white rounded top-20 left-4 rotate-12"></div>
+                        <div class="absolute w-6 h-6 bg-white/60 border border-white rounded top-24 right-6 -rotate-12"></div>
+                    </div>
+                    <div id="dew-drops" class="hidden absolute inset-0 z-10 cursor-pointer">
+                        <div class="absolute top-12 left-2 w-3 h-4 bg-blue-400 rounded-full opacity-70 shadow-sm border border-white/50"></div>
+                        <div class="absolute top-20 right-2 w-4 h-5 bg-blue-400 rounded-full opacity-70 shadow-sm border border-white/50"></div>
+                    </div>
+                    <div id="hand-hint" class="hidden absolute top-1/2 left-1/2 text-4xl opacity-80 wipe-hint">👆</div>
+                </div>
+                <div id="bottle-label" class="mt-4 font-bold text-orange-800 text-lg bg-white/60 px-3 py-1 rounded-full">常溫的瓶子</div>
+            </div>
+        </div>
+
+        <!-- 互動按鈕區 -->
+        <div class="flex flex-col gap-3">
+            <button id="btn-sun" onclick="makeSun()" class="magic-btn bg-yellow-100 border-b-4 border-yellow-400 p-3 rounded-2xl flex items-center justify-center gap-4 h-18 pulse-btn">
+                <span class="text-4xl">☀️</span>
+                <div class="text-left">
+                    <div class="font-bold text-yellow-800 text-xl">1. 太陽出來</div>
+                    <div class="text-yellow-600 text-sm">水曬乾變成氣</div>
+                </div>
+            </button>
+
+            <button id="btn-cloud" onclick="makeCloud()" class="magic-btn disabled-btn bg-sky-100 border-b-4 border-sky-400 p-3 rounded-2xl flex items-center justify-center gap-4 h-18">
+                <span class="text-4xl">❄️</span>
+                <div class="text-left">
+                    <div class="font-bold text-sky-800 text-xl">2. 空氣變冷</div>
+                    <div class="text-sky-600 text-sm">氣體變成雲</div>
+                </div>
+            </button>
+
+            <div class="grid grid-cols-2 gap-3">
+                <button id="btn-rain" onclick="makeRain()" class="magic-btn disabled-btn bg-blue-100 border-b-4 border-blue-400 p-2 rounded-2xl flex flex-col items-center justify-center h-24">
+                    <span class="text-3xl mb-1">🌧️</span>
+                    <span class="font-bold text-blue-800">有點冷</span>
+                    <span class="text-xs text-blue-600">(變雨滴)</span>
+                </button>
+                <button id="btn-snow" onclick="makeSnow()" class="magic-btn disabled-btn bg-indigo-100 border-b-4 border-indigo-300 p-2 rounded-2xl flex flex-col items-center justify-center h-24">
+                    <span class="text-3xl mb-1">🥶</span>
+                    <span class="font-bold text-indigo-800">超級冷</span>
+                    <span class="text-xs text-indigo-600">(變雪花)</span>
+                </button>
+            </div>
+
+            <button id="btn-dew" onclick="makeDew()" class="magic-btn bg-orange-100 border-b-4 border-orange-400 p-3 rounded-2xl flex items-center justify-center gap-4 h-18 mt-2">
+                <span class="text-4xl">🍹</span>
+                <div class="text-left">
+                    <div class="font-bold text-orange-800 text-xl">特別實驗：露水</div>
+                    <div class="text-orange-600 text-sm">冰瓶子流汗了？</div>
+                </div>
+            </button>
+        </div>
+
+        <button id="btn-quiz" onclick="startQuiz()" class="w-full mt-6 bg-purple-100 text-purple-400 font-bold py-3 rounded-xl border-b-4 border-purple-200 text-xl pointer-events-none transition-all">
+            📝 請先完成所有實驗...
+        </button>
+        
+        <button onclick="resetGame()" class="w-full mt-4 bg-slate-100 text-slate-500 font-bold py-3 rounded-xl border-2 border-slate-200">登出 / 重來</button>
+    </div>
+
+    <!-- 觀察回饋 Toast -->
+    <div id="toast" class="toast-popup">
+        <div class="text-3xl mb-2" id="toast-icon">✨</div>
+        <div class="text-xl font-bold text-gray-700" id="toast-text"></div>
+    </div>
+
+    <!-- 測驗模組 -->
+    <div id="quiz-modal" class="modal-overlay">
+        <div class="quiz-card">
+            <div id="quiz-icon" class="text-6xl mb-4">🤔</div>
+            <h2 class="text-2xl font-bold text-sky-600 mb-2">科學檢視筆記</h2>
+            <div class="w-full h-2 bg-gray-200 rounded-full mb-6">
+                <div id="quiz-progress" class="h-2 bg-sky-500 rounded-full transition-all" style="width: 0%"></div>
+            </div>
+            
+            <p id="quiz-question" class="text-2xl font-bold text-gray-800 mb-6 leading-normal"></p>
+            
+            <div id="quiz-options"></div>
+        </div>
+    </div>
+
+    <!-- 3. 分級榮譽證書模組 -->
+    <div id="cert-modal" class="modal-overlay">
+        <div id="cert-card" class="quiz-card cert-container transform scale-100">
+            <div class="text-center">
+                <div id="cert-icon" class="text-6xl mb-2">🎓</div>
+                <!-- 證書標題 -->
+                <h1 id="cert-main-title" class="cert-title text-3xl font-bold mb-1 tracking-widest border-b-4 border-transparent inline-block pb-2">
+                    榮譽證書
+                </h1>
+                <p class="text-gray-500 font-bold mt-4">茲證明學員</p>
+                
+                <h2 id="cert-name" class="text-4xl font-bold text-gray-800 my-4 underline decoration-wavy decoration-gray-300">
+                    學生名字
+                </h2>
+                
+                <!-- 證書描述 -->
+                <p id="cert-desc" class="text-gray-700 text-lg font-bold leading-relaxed mb-6">
+                    <!-- 動態內容 -->
+                </p>
+
+                <div class="flex justify-between items-end mt-8 border-t-2 border-gray-200 pt-4">
+                    <div class="text-sm text-gray-500 font-bold">
+                        日期：<span id="cert-date"></span>
+                    </div>
+                    <!-- 證書印章 -->
+                    <div id="cert-seal" class="cert-seal">
+                        通過<br>認證
+                    </div>
+                </div>
+
+                <button onclick="resetGame()" class="mt-8 bg-sky-500 text-white px-8 py-3 rounded-full font-bold text-xl shadow-lg border-b-4 border-sky-700 active:translate-y-1 active:border-b-0">
+                    好棒！再玩一次
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 全局變數
+        let studentName = "";
+        let progress = { sun: false, cloud: false, rain: false, snow: false, dew: false };
+        let quizScore = 0; // 新增：記錄答對題數
+        
+        // DOM 元素
+        const landingPage = document.getElementById('landing-page');
+        const gameContainer = document.getElementById('game-container');
+        const statusText = document.getElementById('status-text');
+        const cloud = document.getElementById('cloud-obj');
+        const sun = document.getElementById('sun-obj');
+        const puddle = document.getElementById('puddle-obj');
+        const display = document.getElementById('display');
+        const vaporContainer = document.getElementById('vapor-container');
+        
+        const btnSun = document.getElementById('btn-sun');
+        const btnCloud = document.getElementById('btn-cloud');
+        const btnRain = document.getElementById('btn-rain');
+        const btnSnow = document.getElementById('btn-snow');
+        const btnQuiz = document.getElementById('btn-quiz');
+
+        // --- 1. 登入邏輯 ---
+        function enterGame() {
+            const input = document.getElementById('student-name');
+            const name = input.value.trim();
+            if (!name) {
+                alert("請輸入你的名字才能開始魔術喔！");
+                input.focus();
+                return;
+            }
+            studentName = name;
+            document.getElementById('display-name').innerText = name;
+            landingPage.style.transition = "opacity 0.5s";
+            landingPage.style.opacity = "0";
+            setTimeout(() => {
+                landingPage.style.display = "none";
+                gameContainer.classList.remove('hidden');
+            }, 500);
+        }
+
+        function resetGame() {
+            location.reload();
+        }
+
+        // --- 2. 實驗邏輯 ---
+        function checkProgress() {
+            const count = Object.values(progress).filter(Boolean).length;
+            if(count >= 3) {
+                btnQuiz.classList.remove('bg-purple-100', 'text-purple-400', 'border-purple-200', 'pointer-events-none');
+                btnQuiz.classList.add('bg-purple-500', 'text-white', 'border-purple-700', 'pulse-btn', 'shadow-lg');
+                btnQuiz.innerText = "✨ 我要寫科學筆記 (測驗) ✨";
+            }
+        }
+
+        function showToast(text, icon) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-text').innerText = text;
+            document.getElementById('toast-icon').innerText = icon;
+            toast.style.display = 'block';
+            setTimeout(() => { toast.style.display = 'none'; }, 2500);
+        }
+
+        function showSound(text, color) {
+            const el = document.createElement('div');
+            el.className = 'sound-word';
+            el.innerText = text;
+            el.style.left = Math.random() * 60 + 20 + '%';
+            el.style.top = Math.random() * 40 + 20 + '%';
+            if(color) el.style.color = color;
+            display.appendChild(el);
+            setTimeout(() => el.remove(), 2000);
+        }
+
+        // 實驗: 太陽
+        function makeSun() {
+            document.getElementById('ground-obj').classList.add('hidden');
+            sun.classList.add('sun-active');
+            display.classList.add('bg-hot');
+            showSound("好熱喔！", "#f59e0b");
+            statusText.innerHTML = '太陽公公出來了！水坑被曬乾了...';
+            puddle.style.transform = "translateX(-50%) scaleX(0)";
+            puddle.style.opacity = "0";
+
+            setTimeout(() => {
+                showSound("咻咻～", "#FFF");
+                for(let i=0; i<15; i++) {
+                    let dot = document.createElement('div');
+                    dot.className = 'vapor-dot';
+                    dot.style.left = '50%';
+                    dot.style.bottom = '20px'; 
+                    dot.style.transition = `all ${2 + Math.random()}s ease-out`;
+                    vaporContainer.appendChild(dot);
+                    setTimeout(() => {
+                        dot.style.left = Math.random() * 80 + 10 + '%';
+                        dot.style.bottom = Math.random() * 50 + 40 + '%'; 
+                        dot.classList.add('vapor-floating'); 
+                    }, 50);
+                }
+                statusText.innerHTML = '水變成看不見的氣體，飛到天上了！';
+                showToast("觀察：水坑不見了！", "👀");
+                progress.sun = true;
+                checkProgress();
+            }, 1000);
+
+            btnSun.classList.add('disabled-btn');
+            btnSun.classList.remove('pulse-btn');
+            btnCloud.classList.remove('disabled-btn');
+            btnCloud.classList.add('pulse-btn');
+        }
+
+        // 實驗: 雲
+        function makeCloud() {
+            display.classList.remove('bg-hot'); 
+            display.classList.add('bg-cold'); 
+            showSound("呼～變冷了", "#FFF");
+            sun.style.opacity = "0.5";
+            vaporContainer.style.opacity = '0'; 
+            cloud.style.opacity = '1';
+            cloud.style.transform = 'scale(1.4)';
+            statusText.innerHTML = '變冷了！氣體抱在一起變成雲！';
+            
+            showToast("觀察：白白的雲出來了！", "☁️");
+            progress.cloud = true;
+            checkProgress();
+
+            btnCloud.classList.add('disabled-btn');
+            btnCloud.classList.remove('pulse-btn');
+            btnRain.classList.remove('disabled-btn');
+            btnSnow.classList.remove('disabled-btn');
+            btnRain.classList.add('pulse-btn');
+            btnSnow.classList.add('pulse-btn');
+        }
+
+        // 實驗: 雨
+        function makeRain() {
+            clearPrecipitation();
+            btnRain.classList.add('ring-4', 'ring-blue-300'); 
+            cloud.style.filter = 'grayscale(1) brightness(0.4)'; 
+            statusText.innerHTML = '有點冷... 雲變水滴，下雨囉！';
+            showSound("滴答滴答", "#2563eb");
+
+            setTimeout(() => {
+                puddle.style.transform = "translateX(-50%) scaleX(1)";
+                puddle.style.opacity = "0.8";
+                statusText.innerHTML = '雨水又流回地上了！';
+                showToast("觀察：雨水掉下來了！", "🌧️");
+                progress.rain = true;
+                checkProgress();
+            }, 1500);
+
+            for(let i=0; i<30; i++) {
+                setTimeout(() => {
+                    const drop = document.createElement('div');
+                    drop.className = 'rain-drop';
+                    drop.style.left = Math.random() * 70 + 15 + '%';
+                    drop.style.top = '25%';
+                    display.appendChild(drop);
+                    setTimeout(() => drop.remove(), 1000);
+                }, i * 100);
+            }
+        }
+
+        // 實驗: 雪
+        function makeSnow() {
+            clearPrecipitation();
+            btnSnow.classList.add('ring-4', 'ring-indigo-300');
+            display.classList.remove('bg-cold');
+            display.classList.add('bg-super-cold');
+            cloud.style.filter = 'brightness(1.2)'; 
+            statusText.innerHTML = '超級冷！直接變雪花！';
+            showSound("咻咻～", "#a5f3fc");
+
+            for(let i=0; i<25; i++) {
+                setTimeout(() => {
+                    const flake = document.createElement('div');
+                    flake.className = 'snow-flake';
+                    flake.innerText = '❄️';
+                    flake.style.left = Math.random() * 90 + '%';
+                    flake.style.top = '25%';
+                    display.appendChild(flake);
+                    setTimeout(() => flake.remove(), 2500);
+                }, i * 150);
+            }
+            showToast("觀察：變成漂亮的雪花了！", "❄️");
+            progress.snow = true;
+            checkProgress();
+        }
+
+        // 實驗: 露水
+        let isDewInteractive = false;
+        function makeDew() {
+            cloud.style.opacity = '0';
+            sun.classList.remove('sun-active');
+            sun.style.opacity = '0';
+            puddle.style.opacity = '0';
+            vaporContainer.innerHTML = '';
+            vaporContainer.style.opacity = '1';
+            display.className = 'canvas-area mb-4 flex flex-col items-center justify-center transition-colors duration-700 bg-ground';
+            
+            const groundObj = document.getElementById('ground-obj');
+            const iceCubes = document.getElementById('ice-cubes');
+            const dewDrops = document.getElementById('dew-drops');
+            const bottleLabel = document.getElementById('bottle-label');
+            const handHint = document.getElementById('hand-hint');
+            
+            groundObj.classList.remove('hidden');
+            iceCubes.classList.add('hidden');
+            dewDrops.classList.add('hidden');
+            handHint.classList.add('hidden');
+            bottleLabel.innerText = "常溫的瓶子";
+            statusText.innerText = '常溫的瓶子，乾乾的...';
+
+            setTimeout(() => {
+                showSound("加冰塊！", "#f97316");
+                iceCubes.classList.remove('hidden');
+                bottleLabel.innerText = "加冰塊變冷了";
+            }, 1000);
+
+            setTimeout(() => {
+                showSound("冒汗了！", "#3b82f6");
+                dewDrops.classList.remove('hidden');
+                statusText.innerHTML = '空氣碰到冰瓶子，變出水珠了！';
+                
+                setTimeout(() => {
+                    handHint.classList.remove('hidden');
+                    isDewInteractive = true;
+                    showToast("觀察：瓶子外面濕濕的！", "💧");
+                    progress.dew = true;
+                    checkProgress();
+                }, 1000);
+            }, 2500);
+        }
+
+        function handleCanvasClick() {
+            if(!isDewInteractive) return;
+            const dewDrops = document.getElementById('dew-drops');
+            const handHint = document.getElementById('hand-hint');
+            
+            dewDrops.classList.add('hidden');
+            handHint.classList.add('hidden');
+            showSound("擦乾淨！", "#555");
+            setTimeout(() => {
+                showSound("又冒出來了！", "#3b82f6");
+                dewDrops.classList.remove('hidden');
+                statusText.innerHTML = '水珠又跑出來了！空氣裡有水氣喔！';
+            }, 2000);
+        }
+
+        function clearPrecipitation() {
+            const drops = document.querySelectorAll('.rain-drop, .snow-flake');
+            drops.forEach(d => d.remove());
+        }
+
+        // --- 3. 測驗與證書邏輯 ---
+        const quizData = [
+            { q: "太陽出來後，水坑跑去哪裡了？", options: ["真的不見了", "變成氣體飛上天"], ans: 1, icon: "☀️" },
+            { q: "雲是怎麼變出來的？", options: ["空氣變冷，水氣抱在一起", "是煙囪冒出來的煙"], ans: 0, icon: "☁️" },
+            { q: "為什麼雨水會掉下來？", options: ["因為雲在哭", "水滴太重，雲抱不動"], ans: 1, icon: "🌧️" },
+            { q: "雪花是怎麼變出來的？", options: ["超級冷！水氣直接變冰晶", "雨滴結冰變成的"], ans: 0, icon: "❄️" },
+            { q: "瓶子外面的水珠是哪來的？", options: ["瓶子漏水", "空氣碰到冰瓶子變的"], ans: 1, icon: "💧" }
+        ];
+
+        let currentQ = 0;
+        const quizModal = document.getElementById('quiz-modal');
+        const certModal = document.getElementById('cert-modal');
+        const certCard = document.getElementById('cert-card'); // 新增
+        const quizQEl = document.getElementById('quiz-question');
+        const quizOptsEl = document.getElementById('quiz-options');
+        const quizProgEl = document.getElementById('quiz-progress');
+
+        function startQuiz() {
+            currentQ = 0;
+            quizScore = 0; // 重置分數
+            quizModal.style.display = "flex";
+            loadQuestion();
+        }
+
+        function loadQuestion() {
+            const data = quizData[currentQ];
+            document.getElementById('quiz-icon').innerText = data.icon;
+            quizQEl.innerText = data.q;
+            quizOptsEl.innerHTML = "";
+            quizProgEl.style.width = ((currentQ / quizData.length) * 100) + "%";
+
+            data.options.forEach((opt, idx) => {
+                const btn = document.createElement('div');
+                btn.className = "quiz-option";
+                btn.innerText = opt;
+                btn.onclick = () => checkAnswer(idx, btn);
+                quizOptsEl.appendChild(btn);
+            });
+        }
+
+        function checkAnswer(selectedIdx, btnEl) {
+            const data = quizData[currentQ];
+            if(selectedIdx === data.ans) {
+                quizScore++; // 答對加分
+                btnEl.classList.add("correct");
+                showSound("答對了！", "#15803d");
+            } else {
+                btnEl.classList.add("wrong");
+                showSound("再想一想...", "#b91c1c");
+            }
+
+            // 無論答對答錯都進入下一題，但只有答對才加分
+            setTimeout(() => {
+                currentQ++;
+                if(currentQ < quizData.length) {
+                    loadQuestion();
+                } else {
+                    showCertificate();
+                }
+            }, 1000);
+        }
+
+        // --- 證書生成邏輯 ---
+        function showCertificate() {
+            quizModal.style.display = "none";
+            certModal.style.display = "flex";
+            
+            // 填入基礎資訊
+            document.getElementById('cert-name').innerText = studentName;
+            const now = new Date();
+            document.getElementById('cert-date').innerText = `${now.getFullYear()}年${now.getMonth()+1}月${now.getDate()}日`;
+
+            // 根據分數決定證書等級
+            const certIcon = document.getElementById('cert-icon');
+            const certDesc = document.getElementById('cert-desc');
+            const certSeal = document.getElementById('cert-seal');
+            
+            // 移除舊的樣式
+            certCard.classList.remove('theme-gold', 'theme-silver', 'theme-bronze');
+
+            if(quizScore === 5) {
+                // 金牌：氣象大博士
+                certCard.classList.add('theme-gold');
+                certIcon.innerText = "🏆";
+                certDesc.innerHTML = `
+                    你真是太厲害了！全部都答對了！<br>
+                    發現了所有天氣的秘密<br>
+                    特此頒發最高榮譽<br>
+                    <span class="cert-highlight text-3xl font-bold">「氣象大博士」</span><br>
+                    稱號！
+                `;
+                certSeal.innerHTML = "超級<br>優秀";
+            } else if (quizScore >= 3) {
+                // 銀牌：小小氣象學家
+                certCard.classList.add('theme-silver');
+                certIcon.innerText = "🎓";
+                certDesc.innerHTML = `
+                    你的觀察力很棒喔！<br>
+                    成功完成了天氣魔術實驗<br>
+                    特此頒發<br>
+                    <span class="cert-highlight text-2xl font-bold">「小小氣象學家」</span><br>
+                    稱號！
+                `;
+                certSeal.innerHTML = "通過<br>認證";
+            } else {
+                // 銅牌：氣象探險家
+                certCard.classList.add('theme-bronze');
+                certIcon.innerText = "🎒";
+                certDesc.innerHTML = `
+                    感謝你參與這次的天氣冒險！<br>
+                    雖然還有秘密沒發現<br>
+                    但特此頒發<br>
+                    <span class="cert-highlight text-2xl font-bold">「氣象探險家」</span><br>
+                    勇氣獎章！
+                `;
+                certSeal.innerHTML = "勇氣<br>可嘉";
+            }
+
+            // 慶祝彩帶
+            for(let i=0; i<30; i++) {
+                createConfetti();
+            }
+        }
+
+        function createConfetti() {
+            const colors = ['#f87171', '#fbbf24', '#34d399', '#60a5fa', '#a78bfa'];
+            const confetti = document.createElement('div');
+            confetti.className = 'confetti';
+            confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+            confetti.style.left = Math.random() * 100 + '%';
+            confetti.style.animationDuration = (Math.random() * 2 + 1) + 's';
+            document.querySelector('.cert-container').appendChild(confetti);
+            setTimeout(() => confetti.remove(), 3000);
+        }
+    </script>
+</body>
+</html>
